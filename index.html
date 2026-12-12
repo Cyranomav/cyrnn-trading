@@ -177,7 +177,7 @@ main{max-width:1680px;margin:auto;padding:16px clamp(12px,2vw,24px) 40px}
 .mtab td.e{background:var(--p2);color:var(--mu)}
 @media(max-width:1000px){.row2{grid-template-columns:minmax(0,1fr)}}
 </style>
-<div class="pnl" id="tvqp" style="margin-top:12px;display:none"><h3>Live quotes <span class="mu" style="font-weight:400">TradingView · BSE prices, may be delayed</span></h3><div id="tvq" style="height:440px"></div></div>
+<div class="pnl" id="tvqp" style="margin-top:12px;display:none"><h3>Global live prices <span class="mu" style="font-weight:400">Gold, crude, rupee and US markets · TradingView</span></h3><div id="tvq" style="height:400px"></div></div>
 <div class="row2">
 <div class="pnl"><h3>NIFTY 50 month by month (%) </h3><div class="scroll"><table class="mtab" id="mtab"></table></div></div>
 <div class="pnl"><h3>Index race · growth from start <div class="seg" role="group" aria-label="Comparison range" id="krng"><button data-d="22">1M</button><button data-d="66">3M</button><button data-d="999" aria-pressed="true">1Y</button></div></h3><svg id="cmp" role="img" aria-label="Index comparison"></svg></div>
@@ -530,11 +530,12 @@ $('tvp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 /* live widgets (load on the hosted site; hidden if blocked) */
 function tvWidget(box,file,cfg,onok){const w=document.createElement('div');w.className='tradingview-widget-container';w.style.height='100%';const i=document.createElement('div');i.className='tradingview-widget-container__widget';i.style.height='100%';const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/'+file;s.async=true;s.textContent=JSON.stringify(cfg);w.append(i,s);box.append(w);
  let ok=false;const chk=setInterval(()=>{if(box.querySelector('iframe')){ok=true;clearInterval(chk);onok()}},500);setTimeout(()=>clearInterval(chk),10000)}
-// TradingView's free widgets carry BSE prices but not NSE ones, so live quotes use each company's BSE listing
-const LIVE=[['BSE:SENSEX','SENSEX'],['BSE:BANKEX','BANKEX'],['BSE:RELIANCE','Reliance'],['BSE:HDFCBANK','HDFC Bank'],['BSE:ICICIBANK','ICICI Bank'],['BSE:TCS','TCS'],['BSE:INFY','Infosys'],['BSE:SBIN','SBI'],['BSE:BHARTIARTL','Airtel'],['BSE:LT','L&T'],['BSE:ITC','ITC'],['TVC:GOLD','Gold'],['FX_IDC:USDINR','USD/INR']];
+// TradingView's free widgets give Indian stocks only end-of-day prices, so Indian data comes from
+// this site's own feed (data.json, refreshed every 5 minutes in market hours). The widget is used only
+// for global prices it updates live: gold, silver, crude, the rupee and world indices.
+const LIVE=[['TVC:GOLD','Gold'],['TVC:SILVER','Silver'],['TVC:UKOIL','Brent crude'],['FX_IDC:USDINR','USD/INR'],['FX_IDC:EURINR','EUR/INR'],['FOREXCOM:SPXUSD','S&P 500'],['FOREXCOM:NSXUSD','Nasdaq 100'],['FOREXCOM:DJI','Dow Jones']];
 if(!/claude\.(ai|site)|claudeusercontent|localhost|127\.0\.0\.1/.test(location.hostname)){
- tvWidget($('tvtape'),'embed-widget-ticker-tape.js',{symbols:LIVE.map(([p,t])=>({proName:p,title:t})),showSymbolLogo:true,isTransparent:true,displayMode:'adaptive',colorTheme:'dark',locale:'in'},()=>{$('tvtape').style.display='block';$('owntape').style.display='none'});
- $('tvqp').style.display='block';tvWidget($('tvq'),'embed-widget-market-quotes.js',{width:'100%',height:'100%',symbolsGroups:[{name:'Indices',symbols:LIVE.slice(0,2).map(([n,d])=>({name:n,displayName:d}))},{name:'Top stocks (BSE)',symbols:LIVE.slice(2,11).map(([n,d])=>({name:n,displayName:d}))},{name:'Gold & rupee',symbols:LIVE.slice(11).map(([n,d])=>({name:n,displayName:d}))}],showSymbolLogo:true,isTransparent:true,colorTheme:'dark',locale:'in',backgroundColor:'#0d1117'},()=>{});
+ $('tvqp').style.display='block';tvWidget($('tvq'),'embed-widget-market-quotes.js',{width:'100%',height:'100%',symbolsGroups:[{name:'Commodities & rupee',symbols:LIVE.slice(0,5).map(([n,d])=>({name:n,displayName:d}))},{name:'US markets',symbols:LIVE.slice(5).map(([n,d])=>({name:n,displayName:d}))}],showSymbolLogo:true,isTransparent:true,colorTheme:'dark',locale:'in',backgroundColor:'#0d1117'},()=>{});
  setTimeout(()=>{if(!$('tvq').querySelector('iframe'))$('tvqp').style.display='none'},11000);
 }
 
