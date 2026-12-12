@@ -447,7 +447,7 @@ function monthly(){const m=[];(D.monthly||[]).forEach(x=>{if(!m.length||m.at(-1)
 
 /* comparison */
 let krange=999;const CC=['#3fa9ff','#ffd23f','#19e28c','#ff7ab6','#b388ff'];
-function compare(){const el=$('cmp');if(!D||$('v-markets').hidden)return;const keys=Object.keys(D.history||{}),W=el.clientWidth||600,H=300,L=6,R=140,T=12,B=10;
+function compare(){const el=$('cmp');if(!D||$('v-markets').hidden)return;const keys=Object.keys(D.history||{}).filter(k=>k!=='INDIAVIX'),W=el.clientWidth||600,H=300,L=6,R=140,T=12,B=10;
  const ser=keys.map(k=>{const h=D.history[k].map(norm),cut=h.filter(r=>new Date(r[0])>=new Date(Date.now()-krange*1.45*864e5)),u=krange>900?h:cut,b=u[0]?.[4];return{name:(D.indices||[]).find(x=>x.key===k)?.name||k,p:u.map(r=>[new Date(r[0]).getTime(),(r[4]-b)/b*100])}}).filter(s=>s.p.length>1);if(!ser.length)return;
  const t0=Math.min(...ser.map(s=>s.p[0][0])),t1=Math.max(...ser.map(s=>s.p.at(-1)[0])),all=ser.flatMap(s=>s.p.map(x=>x[1])),lo=Math.min(0,...all),hi=Math.max(0,...all);
  const X=t=>L+(t-t0)/(t1-t0||1)*(W-L-R),Y=v=>T+(1-(v-lo)/(hi-lo||1))*(H-T-B);let o=`<defs><filter id="lg"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="${LN}" stroke-dasharray="4 4"/>`;const ends=[];
