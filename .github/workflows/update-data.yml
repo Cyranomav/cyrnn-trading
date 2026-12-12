@@ -7,6 +7,10 @@ on:
     # One more run after the close, 5:00 pm IST
     - cron: "30 11 * * 1-5"
   workflow_dispatch: {}
+  # Also run when the updater itself changes, so a fix is tested at once
+  push:
+    branches: [main]
+    paths: ['scripts/**', '.github/workflows/update-data.yml']
 
 permissions:
   contents: write
