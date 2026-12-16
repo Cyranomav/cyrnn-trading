@@ -9,7 +9,7 @@ Indian stock market dashboard and beginner's guide, with 3D scenes and market da
 | `index.html` | The whole website |
 | `data.json` | Market data the site reads. Starts as **sample numbers**; the updater replaces it with real data |
 | `scripts/fetch_data.py` | Downloads real data (NIFTY, SENSEX, Bank NIFTY, India VIX, sectors, all NIFTY 50 stocks, world indices, gold, silver, crude, USD/INR) from Yahoo Finance and writes `data.json` |
-| `.github/workflows/update-data.yml` | Runs the updater every 5 minutes during Indian market hours (Mon–Fri), plus once after the close |
+| `.github/workflows/update-data.yml` | During Indian market hours (Mon–Fri) one run keeps refreshing the data every 15 minutes until the close, plus one run after the close |
 
 The data is read-only. Nothing here logs in to a broker or places orders.
 

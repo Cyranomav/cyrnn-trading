@@ -1,9 +1,21 @@
 name: Update market data
 
+# GitHub often skips or delays scheduled runs by hours, so instead of relying on
+# a run every 5 minutes, any run that starts during market hours keeps going and
+# refreshes the data every 15 minutes until just after the close.
+# Several start times are listed so that at least one of them fires early.
+
 on:
   schedule:
-    # Every 5 minutes (GitHub's fastest; runs can start a few minutes late), 8:30 am to 4:30 pm IST, Monday to Friday
-    - cron: "*/5 3-10 * * 1-5"
+    # Times are UTC. 03:00 UTC = 8:30 am IST.
+    - cron: "0 3 * * 1-5"
+    - cron: "20 3 * * 1-5"
+    - cron: "40 3 * * 1-5"
+    - cron: "0 4 * * 1-5"
+    - cron: "0 5 * * 1-5"
+    - cron: "0 6 * * 1-5"
+    - cron: "0 7 * * 1-5"
+    - cron: "0 8 * * 1-5"
     # One more run after the close, 5:00 pm IST
     - cron: "30 11 * * 1-5"
   workflow_dispatch: {}
@@ -15,25 +27,40 @@ on:
 permissions:
   contents: write
 
+# A new run waits for the running one instead of cancelling it.
 concurrency:
   group: market-data
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install yfinance pandas requests
-      - run: python scripts/fetch_data.py
-      - name: Commit new data
+      - name: Refresh data until the market closes
         run: |
           git config user.name "cyrnn-data-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data.json
-          git diff --staged --quiet || git commit -m "Update market data"
-          git push
+          # Stop at 10:20 UTC (3:50 pm IST) on weekdays, or after one update otherwise.
+          # Hard stop after 5 h 45 min so the job ends before GitHub's 6-hour limit.
+          start=$(date +%s)
+          while true; do
+            python scripts/fetch_data.py || echo "Update failed, will retry"
+            git add data.json
+            if ! git diff --staged --quiet; then
+              git commit -q -m "Update market data"
+              git pull -q --rebase origin main && git push -q || echo "Push failed, will retry"
+            fi
+            now_min=$(( 10#$(date -u +%H) * 60 + 10#$(date -u +%M) ))
+            dow=$(date -u +%u)
+            if [ "$dow" -gt 5 ] || [ "$now_min" -ge 620 ] || [ $(( $(date +%s) - start )) -ge 20700 ]; then
+              break
+            fi
+            # Refresh every 15 minutes.
+            sleep 900
+          done
