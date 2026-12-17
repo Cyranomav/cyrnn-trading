@@ -780,7 +780,9 @@ def('GF','Graph fundamentals','Charts of revenue, profit, margin and EPS over ti
     if(!s.d.length){$('#gf_a'+id).innerHTML='<p class="empty">No results stored for this company yet.</p>'}else{
       barsChart($('#gf_a'+id),lab,[{n:'Revenue',v:s.rev||[],c:'#4da3ff'},{n:'Net profit',v:s.ni||[],c:'#19e28c'}]);
       barsChart($('#gf_b'+id),lab,[{n:'Net margin',v:s.d.map((_,i)=>s.rev?.[i]&&s.ni?.[i]!=null?+(s.ni[i]/s.rev[i]*100).toFixed(2):null),c:'#ffb000'}],{h:160,fv:v=>fmt(v,1)+'%'});
-      barsChart($('#gf_c'+id),lab,[{n:'EPS',v:s.eps||[],c:'#c77dff'}],{h:160,fv:v=>'₹'+fmt(v,1)})}
+      if(s.eps?.some(v=>v!=null))barsChart($('#gf_c'+id),lab,[{n:'EPS',v:s.eps,c:'#c77dff'}],{h:160,fv:v=>'₹'+fmt(v,1)});
+      else if(per==='Q'&&F.ern?.length){const er=[...F.ern].reverse();barsChart($('#gf_c'+id),er.map(x=>qlab(x[0])),[{n:'Reported EPS',v:er.map(x=>x[2]),c:'#c77dff'}],{h:160,fv:v=>'₹'+fmt(v,1)})}
+      else $('#gf_c'+id).innerHTML='<p class="mu">EPS not reported for these periods.</p>'}
     $('#gf_s'+id).querySelectorAll('button').forEach(b=>b.onclick=()=>{per=b.dataset.r==='Quarterly'?'Q':'A';LS.set('gfPer',per);draw()});
     ctx.body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>ctx.go(b.dataset.c))};
   draw()}),'Company');
@@ -797,8 +799,11 @@ def('ERN','Earnings history','Reported EPS against analysts’ estimates, and th
   const e=F.ern||[],beat=e.filter(x=>x[3]!=null&&x[3]>0).length,id=ctx.p.id;
   ctx.body.innerHTML=`<h3>${esc(r.name)}</h3><div class="kv"><div><small>Next results</small><b>${esc(F.next||'Not announced')}</b></div><div><small>Beat estimates</small><b>${e.length?beat+' of '+e.length:'–'}</b></div><div><small>Analysts covering</small><b>${F.na??'–'}</b></div></div>
     ${e.length?table([{h:'Results date',v:x=>x[0]},{h:'EPS estimate ₹',n:1,v:x=>x[1],f:x=>nx(x[1])},{h:'Reported EPS ₹',n:1,v:x=>x[2],f:x=>'<b>'+nx(x[2])+'</b>'},{h:'Surprise',n:1,v:x=>x[3],f:x=>x[3]==null?'–':pct(x[3])}],e):'<p class="empty">Estimate-versus-actual history appears after the next run of the fundamentals updater. Quarterly EPS is charted below.</p>'}
-    <h3>Quarterly EPS (₹)</h3><div id="er_c${id}"></div><p class="mu">A surprise is how far reported EPS landed above (green) or below (red) the average analyst estimate.</p>${coBtns(r.sym)}`;
-  const q=F.q||{d:[]};if(q.d?.length)barsChart($('#er_c'+id),q.d.map(qlab),[{n:'EPS',v:q.eps||[],c:'#c77dff'}],{h:160,fv:v=>'₹'+fmt(v,1)})}),'Company');
+    <h3>EPS per quarter: estimate vs reported (₹)</h3><div id="er_c${id}"></div><p class="mu">A surprise is how far reported EPS landed above (green) or below (red) the average analyst estimate.</p>${coBtns(r.sym)}`;
+  const q=F.q||{d:[]},er=[...e].reverse();
+  if(er.length)barsChart($('#er_c'+id),er.map(x=>qlab(x[0])),[{n:'Estimate',v:er.map(x=>x[1]),c:'#8592a6'},{n:'Reported',v:er.map(x=>x[2]),c:'#c77dff'}],{h:170,fv:v=>'₹'+fmt(v,1)});
+  else if(q.eps?.length)barsChart($('#er_c'+id),q.d.map(qlab),[{n:'EPS',v:q.eps,c:'#c77dff'}],{h:160,fv:v=>'₹'+fmt(v,1)});
+  else $('#er_c'+id).innerHTML='<p class="mu">No quarterly EPS available.</p>'}),'Company');
 
 def('RELS','Related securities','Everything linked to a ticker: its index, sector peers and the functions to open. Example: HDFCBANK RELS',ctx=>{const r=tick(ctx,'RELS','HDFCBANK');if(!r)return;
   let peers=[],note='';

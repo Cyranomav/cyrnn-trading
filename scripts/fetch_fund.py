@@ -64,9 +64,12 @@ def series_rows(df, rows, cols=8):
         return out
     df = df.iloc[:, :cols].iloc[:, ::-1]  # oldest first
     out["d"] = [c.strftime("%Y-%m-%d") for c in df.columns]
-    for name, key in rows:
-        if name in df.index:
-            out[key] = [num(v, 2) for v in df.loc[name].tolist()]
+    for names, key in rows:
+        # Yahoo labels rows differently for some companies, so try each name in turn
+        for name in ([names] if isinstance(names, str) else names):
+            if name in df.index and df.loc[name].notna().any():
+                out[key] = [num(v, 2) for v in df.loc[name].tolist()]
+                break
     return out
 
 
@@ -105,12 +108,12 @@ def company(sym):
     }
     try:
         rec["q"] = series_rows(t.quarterly_income_stmt,
-                               [("Total Revenue", "rev"), ("Net Income", "ni"), ("Diluted EPS", "eps")])
+                               [(["Total Revenue", "Operating Revenue", "Total Revenues"], "rev"), (["Net Income", "Net Income Common Stockholders"], "ni"), (["Diluted EPS", "Basic EPS"], "eps")])
     except Exception as e:  # noqa: BLE001
         log(sym, "quarterly failed:", e)
     try:
         rec["a"] = series_rows(t.income_stmt,
-                               [("Total Revenue", "rev"), ("Net Income", "ni"), ("Diluted EPS", "eps")], 4)
+                               [(["Total Revenue", "Operating Revenue", "Total Revenues"], "rev"), (["Net Income", "Net Income Common Stockholders"], "ni"), (["Diluted EPS", "Basic EPS"], "eps")], 4)
     except Exception as e:  # noqa: BLE001
         log(sym, "annual failed:", e)
     try:
