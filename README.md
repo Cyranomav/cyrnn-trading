@@ -44,21 +44,22 @@ A custom domain such as `cyrnntrading.in` (from any domain seller) can be connec
 
 ## CYRNN Terminal (terminal.html)
 
-A Bloomberg-style command-bar terminal with 50+ functions, modelled on the functions taught in the Bloomberg training guides. Type `TICKER FUNCTION` (for example `RELIANCE FA`, `BTC GIP`, `GOLD TECH`) or a function on its own (`WEI`, `WECO`, `CBR`). `HELP` lists everything.
+A Bloomberg-style command-bar terminal with 65+ functions, modelled on the functions taught in the Bloomberg training guides. Type `TICKER FUNCTION` (for example `RELIANCE FA`, `BTC GIP`, `GOLD TECH`) or a function on its own (`WEI`, `WECO`, `CBR`). `HELP` lists everything.
 
 | Area | Functions |
 |---|---|
 | Markets | WEI, IND, MOST, MOV, HMAP, GIP (live intraday), MAP and CMAP (heatmaps), FXHM, SCRN (global screener), FXC, FXIP, FXCA (converter), FRD (FX forwards), GLCO, USEQ, WB, BTMM, CRYPTO |
 | Company | DES, GP, FA (results and ratios), RV (peers), DVD, ANR (analysts), OWN, MGMT, CN, EQS (screener with P/E, ROE, debt and dividend filters), EVTS (earnings calendar) |
 | Analytics | HP (price history), COMP (compare returns), CORR (correlation matrix), TECH (RSI, MACD, EMA 10/12/33/50, SMA 200, Bollinger), EQBT (paper back-test) |
-| Economy and news | ECO, ECMX, ECST, CBR (central bank rates), WECO (economic calendar), TOP, N, NEWS (live wire), TV (live business TV), WRLD |
-| Tools | PORT (paper portfolio), ALRT (price alerts), CALC, YAS, LAST, FAVE, LAYOUT, BPS |
+| India | IND, MOST, MOV, LVI (largest volume), BI (sector analysis), HMAP |
+| Economy and news | ECO, ECMX, ECST, ECFC (IMF 5-year forecasts), ECTR (exports and imports), CBR (central bank rates), FOMC / MPC (Fed and RBI meeting dates), WECO (economic calendar), TOP, N, NSE (news search), BRIEF (written market brief), NEWS (live wire), TV (live business TV), WRLD |
+| Tools | SECF (security finder), PORT (paper portfolio), ALRT (price alerts), API (use the data in Excel or Python), CALC, YAS, LAST, FAVE, LAYOUT, BPS, LEARN (guided course, also BESS) |
 
 Where the data comes from:
 
 - **Live in the browser:** crypto (Binance), currency rates (ExchangeRate-API), earthquakes (USGS), weather (Open-Meteo), TradingView widgets (GIP, MAP, CMAP, FXHM, SCRN, WECO, NEWS) and the broadcasters' own YouTube live streams (TV). TradingView widgets only load on the published site, not in previews, and TradingView shows Indian stocks with end-of-day or delayed prices.
 - `scripts/fetch_world.py` (run by `.github/workflows/update-world.yml` every 30 minutes) writes `world.json` (world indices, FX, commodities, US yields, global stocks, RSS headlines, World Bank and IMF data) and `hist.json` (one year of daily closes).
-- `scripts/fetch_fund.py` (run by `.github/workflows/update-fund.yml` once a day at 5:17 pm IST) writes `fund.json`: NIFTY 50 ratios, quarterly and yearly results, dividends, analyst consensus, earnings dates, ownership and officers from Yahoo Finance, plus 30 central bank policy rates from the BIS. Until its first run, the company functions show a short "appears after the first run" note.
+- `scripts/fetch_fund.py` (run by `.github/workflows/update-fund.yml` once a day at 5:17 pm IST) writes `fund.json`: NIFTY 50 ratios, quarterly and yearly results, dividends, analyst consensus, earnings dates, ownership and officers from Yahoo Finance, plus earnings-surprise history and shareholders' equity, plus 30 central bank policy rates from the BIS. Until its first run, the company functions show a short "appears after the first run" note.
 - Information only: no orders, no broker access. The portfolio, alerts and back-test are paper tools that run in the visitor's browser. Not affiliated with Bloomberg L.P.
 
 What a free site cannot do: true tick-by-tick NSE/BSE prices (exchanges license those for a fee), chat between users like Bloomberg's IB (needs a server), and options data (left out on purpose).

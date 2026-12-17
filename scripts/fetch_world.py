@@ -126,9 +126,13 @@ WB_INDICATORS = {
     "pop": "SP.POP.TOTL",             # population
     "ca": "BN.CAB.XOKA.GD.ZS",        # current account balance, % of GDP
     "trade": "NE.TRD.GNFS.ZS",        # trade, % of GDP
+    "exp": "NE.EXP.GNFS.CD",          # exports of goods and services, US$
+    "imp": "NE.IMP.GNFS.CD",          # imports of goods and services, US$
 }
 
-IMF_INDICATORS = {"fgrowth": "NGDP_RPCH", "finfl": "PCPIPCH", "fdebt": "GGXWDG_NGDP"}
+# IMF World Economic Outlook forecasts, kept for this year and the next four (used by ECMX and ECFC)
+IMF_INDICATORS = {"fgrowth": "NGDP_RPCH", "finfl": "PCPIPCH", "fdebt": "GGXWDG_NGDP",
+                  "funemp": "LUR", "fca": "BCA_NGDPD"}
 
 FEEDS = [
     ("india", "Economic Times Markets", "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms"),
@@ -265,7 +269,7 @@ def macro():
             vals = r.json()["values"][ind]
             for c, (i3, _) in COUNTRIES.items():
                 v = vals.get(i3, {})
-                for y in (year, year + 1):
+                for y in range(year, year + 5):
                     if str(y) in v:
                         out[c][f"{key}{y}"] = num(v[str(y)], 1)
         except Exception as e:  # noqa: BLE001

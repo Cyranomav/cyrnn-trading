@@ -771,6 +771,161 @@ def('ALRT','Price alerts','Get a pop-up when a price crosses a level. Example: A
   draw();let lt=0;ctx.on('alerts',draw);['data','world'].forEach(k=>ctx.on(k,draw));ctx.on('cry',()=>{if(Date.now()-lt>5000&&!ctx.body.contains(document.activeElement)){lt=Date.now();draw()}});checkAlerts();
 },'Tools');
 
+/* ---------- functions added from the guides: GF CAST ERN RELS BI SECF LVI NSE ECFC ECTR BRIEF FOMC API LEARN ---------- */
+def('GF','Graph fundamentals','Charts of revenue, profit, margin and EPS over time. Example: INFY GF',ctx=>withFund(ctx,'GF',(r,F)=>{
+  const id=ctx.p.id;let per=LS.get('gfPer','Q');
+  const draw=()=>{const s=(per==='Q'?F.q:F.a)||{d:[]},lab=s.d.map(d=>per==='Q'?qlab(d):d.slice(0,4));
+    ctx.body.innerHTML=`<h3>${esc(r.name)}</h3>${segHtml('gf_s'+id,['Quarterly','Yearly'],per==='Q'?'Quarterly':'Yearly')}
+      <h3>Revenue and net profit (₹)</h3><div id="gf_a${id}"></div><h3>Net margin (%)</h3><div id="gf_b${id}"></div><h3>Earnings per share (₹)</h3><div id="gf_c${id}"></div>${coBtns(r.sym)}`;
+    if(!s.d.length){$('#gf_a'+id).innerHTML='<p class="empty">No results stored for this company yet.</p>'}else{
+      barsChart($('#gf_a'+id),lab,[{n:'Revenue',v:s.rev||[],c:'#4da3ff'},{n:'Net profit',v:s.ni||[],c:'#19e28c'}]);
+      barsChart($('#gf_b'+id),lab,[{n:'Net margin',v:s.d.map((_,i)=>s.rev?.[i]&&s.ni?.[i]!=null?+(s.ni[i]/s.rev[i]*100).toFixed(2):null),c:'#ffb000'}],{h:160,fv:v=>fmt(v,1)+'%'});
+      barsChart($('#gf_c'+id),lab,[{n:'EPS',v:s.eps||[],c:'#c77dff'}],{h:160,fv:v=>'₹'+fmt(v,1)})}
+    $('#gf_s'+id).querySelectorAll('button').forEach(b=>b.onclick=()=>{per=b.dataset.r==='Quarterly'?'Q':'A';LS.set('gfPer',per);draw()});
+    ctx.body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>ctx.go(b.dataset.c))};
+  draw()}),'Company');
+
+def('CAST','Capital structure','Market value, debt, cash and enterprise value of a NIFTY 50 company. Example: RELIANCE CAST',ctx=>withFund(ctx,'CAST',(r,F)=>{
+  const ev=F.mcap!=null?F.mcap+(F.debt||0)-(F.cash||0):null,tot=(F.mcap||0)+(F.debt||0)||1;
+  const K=[['Market cap',rs(F.mcap)],['Total debt',rs(F.debt)],['Cash and investments',rs(F.cash)],['Net debt',F.debt!=null?rs((F.debt||0)-(F.cash||0)):'–'],['Enterprise value',rs(ev)],['Shareholders’ equity (book)',rs(F.eq)],
+    ['Debt / equity',nx(F.de,'×')],['Debt / market cap',F.mcap?nx((F.debt||0)/F.mcap*100,'%'):'–'],['EV / EBITDA',nx(F.evebitda,'×')],['Net debt / EBITDA',F.ebitda?nx(((F.debt||0)-(F.cash||0))/F.ebitda,'×'):'–']];
+  ctx.body.innerHTML=`<h3>${esc(r.name)}</h3><div class="kv">${K.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    <h3>How the company is financed (market value)</h3><div class="bars"><div><span style="width:9em">Equity</span><i style="width:${(F.mcap||0)/tot*80}%;background:var(--ac)"></i>${fmt((F.mcap||0)/tot*100,1)}%</div><div><span style="width:9em">Debt</span><i style="width:${(F.debt||0)/tot*80}%;background:var(--dn)"></i>${fmt((F.debt||0)/tot*100,1)}%</div></div>
+    <p class="mu">Banks and finance companies carry large debt because borrowing is their raw material, so compare them only with other lenders.</p>${coBtns(r.sym)}`}),'Company');
+
+def('ERN','Earnings history','Reported EPS against analysts’ estimates, and the next results date. Example: TCS ERN',ctx=>withFund(ctx,'ERN',(r,F)=>{
+  const e=F.ern||[],beat=e.filter(x=>x[3]!=null&&x[3]>0).length,id=ctx.p.id;
+  ctx.body.innerHTML=`<h3>${esc(r.name)}</h3><div class="kv"><div><small>Next results</small><b>${esc(F.next||'Not announced')}</b></div><div><small>Beat estimates</small><b>${e.length?beat+' of '+e.length:'–'}</b></div><div><small>Analysts covering</small><b>${F.na??'–'}</b></div></div>
+    ${e.length?table([{h:'Results date',v:x=>x[0]},{h:'EPS estimate ₹',n:1,v:x=>x[1],f:x=>nx(x[1])},{h:'Reported EPS ₹',n:1,v:x=>x[2],f:x=>'<b>'+nx(x[2])+'</b>'},{h:'Surprise',n:1,v:x=>x[3],f:x=>x[3]==null?'–':pct(x[3])}],e):'<p class="empty">Estimate-versus-actual history appears after the next run of the fundamentals updater. Quarterly EPS is charted below.</p>'}
+    <h3>Quarterly EPS (₹)</h3><div id="er_c${id}"></div><p class="mu">A surprise is how far reported EPS landed above (green) or below (red) the average analyst estimate.</p>${coBtns(r.sym)}`;
+  const q=F.q||{d:[]};if(q.d?.length)barsChart($('#er_c'+id),q.d.map(qlab),[{n:'EPS',v:q.eps||[],c:'#c77dff'}],{h:160,fv:v=>'₹'+fmt(v,1)})}),'Company');
+
+def('RELS','Related securities','Everything linked to a ticker: its index, sector peers and the functions to open. Example: HDFCBANK RELS',ctx=>{const r=tick(ctx,'RELS','HDFCBANK');if(!r)return;
+  let peers=[],note='';
+  if(r.k==='in'){peers=S.data.stocks.filter(s=>s.sector===r.o.sector&&s.sym!==r.sym).map(s=>({c:s.sym,n:s.name,p:s.price,pc:s.pct,f:'DES'}));note=`Member of NIFTY 50 · sector: ${esc(r.o.sector)}`}
+  else if(r.k==='cr'){peers=CRY.filter(c=>c!==r.sym).map(c=>({c,n:CNAME[c],p:S.cry[c]?.p,pc:S.cry[c]?(S.cry[c].p-S.cry[c].o)/S.cry[c].o*100:null,f:'DES'}));note='Other coins quoted in US dollars (USDT)'}
+  else if(r.k==='ix'){peers=S.data.indices.filter(i=>i.key!==r.sym).map(i=>({c:i.key,n:i.name,p:i.price,pc:i.pct,f:'GP'}));note='Other Indian indices'}
+  else{const g=r.o.g;peers=(S.world?.quotes||[]).filter(x=>x.g===g&&x.code!==r.sym&&(g!=='idx'||x.x===r.o.x)).map(x=>({c:x.code,n:x.name,p:x.price,pc:x.pct,f:x.g==='stk'?'DES':'GP'}));note=r.o.x?'Same group: '+esc(r.o.x):''}
+  const fns=r.k==='in'?['DES','GP','GF','FA','CAST','ERN','RV','ANR','DVD','OWN','MGMT','TECH','HP','CN']:['DES','GP','HP','TECH','COMP','CN','ALRT'];
+  ctx.body.innerHTML=`<h3>${esc(r.name)} <span class="mu">${esc(r.sym)}</span></h3><p class="mu">${note}</p><p>${fns.map(f=>`<button class="btn" data-c="${r.sym} ${f}">${f}</button>`).join(' ')}</p>
+    <h3>Related (${peers.length})</h3>${peers.length?table([{h:'Ticker',v:x=>x.c,f:x=>`<b class="y">${esc(x.c)}</b>`},{h:'Name',v:x=>x.n},{h:'Last',n:1,v:x=>x.p,f:x=>fmt(x.p)},{h:'Chg %',n:1,v:x=>x.pc,f:x=>pct(x.pc)}],peers,{click:k=>ctx.go(k),key:x=>x.c+' '+x.f}):'<p class="mu">None listed.</p>'}`;
+  ctx.body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>ctx.go(b.dataset.c));srcLine(ctx,'Built from the site’s own lists')},'Company');
+
+def('BI','Industry analysis','Sector-by-sector view of the NIFTY 50: moves, valuations and leaders. Add a sector, e.g. BI IT or BI BANK.',ctx=>need(ctx,'data',()=>{
+  const st=S.data.stocks,F=S.fund?.stocks||{},a=(ctx.arg||'').toUpperCase(),secs=[...new Set(st.map(s=>s.sector))];
+  const AL={IT:'Information Technology',BANK:'Financial Services',BANKS:'Financial Services',FMCG:'Fast Moving Consumer Goods',AUTO:'Automobile and Auto Components',PHARMA:'Healthcare',ENERGY:'Oil Gas & Consumable Fuels',OIL:'Oil Gas & Consumable Fuels',METAL:'Metals & Mining',METALS:'Metals & Mining',TELECOM:'Telecommunication'};
+  const pick=a&&(AL[a]||secs.find(s=>s.toUpperCase().includes(a)));
+  const avg=l=>{const v=l.filter(x=>x!=null);return v.length?v.reduce((x,y)=>x+y,0)/v.length:null},med=l=>{const v=l.filter(x=>x!=null&&x>0).sort((x,y)=>x-y);return v.length?v[Math.floor(v.length/2)]:null};
+  if(!pick){const rows=secs.map(s=>{const l=st.filter(x=>x.sector===s),b=[...l].sort((x,y)=>y.pct-x.pct);return{s,n:l.length,pc:avg(l.map(x=>x.pct)),pe:med(l.map(x=>F[x.sym]?.pe)),roe:avg(l.map(x=>F[x.sym]?.roe)),mc:l.reduce((t,x)=>t+(F[x.sym]?.mcap||0),0),best:b[0],worst:b.at(-1)}});
+    ctx.body.innerHTML=`<h3>NIFTY 50 by sector</h3>${table([{h:'Sector',v:x=>x.s,f:x=>'<b>'+esc(x.s)+'</b>'},{h:'Stocks',n:1,v:x=>x.n},{h:'Avg chg %',n:1,v:x=>x.pc,f:x=>pct(x.pc)},{h:'Median P/E',n:1,v:x=>x.pe,f:x=>nx(x.pe)},{h:'Avg ROE %',n:1,v:x=>x.roe,f:x=>nx(x.roe)},{h:'Market cap',n:1,v:x=>x.mc,f:x=>x.mc?rs(x.mc):'–'},{h:'Best today',v:x=>x.best.sym,f:x=>esc(x.best.sym)+' '+pct(x.best.pct)},{h:'Worst today',v:x=>x.worst.sym,f:x=>esc(x.worst.sym)+' '+pct(x.worst.pct)}],rows.sort((x,y)=>(y.pc??-99)-(x.pc??-99)),{click:k=>ctx.go('BI '+k),key:x=>x.s})}
+      <h3>NSE sector indices today</h3><div class="bars">${[...S.data.sectors].sort((x,y)=>y.pct-x.pct).map(s=>`<div><span style="width:10em">${esc(s.name)}</span><i style="width:${Math.min(Math.abs(s.pct)*40,60)}%;background:${s.pct>=0?'var(--up)':'var(--dn)'}"></i>${pct(s.pct)}</div>`).join('')}</div>`;
+  }else{const l=st.filter(x=>x.sector===pick);
+    ctx.body.innerHTML=`<h3>${esc(pick)} · ${l.length} NIFTY 50 stocks</h3><div class="kv"><div><small>Average move today</small><b>${pct(avg(l.map(x=>x.pct)))}</b></div><div><small>Median P/E</small><b>${nx(med(l.map(x=>F[x.sym]?.pe)))}</b></div><div><small>Average ROE</small><b>${nx(avg(l.map(x=>F[x.sym]?.roe)),'%')}</b></div><div><small>Average net margin</small><b>${nx(avg(l.map(x=>F[x.sym]?.npm)),'%')}</b></div></div>
+      ${table([{h:'Symbol',v:x=>x.sym,f:x=>`<b class="y">${esc(x.sym)}</b>`},{h:'Name',v:x=>x.name},{h:'Last ₹',n:1,v:x=>x.price,f:x=>fmt(x.price)},{h:'Chg %',n:1,v:x=>x.pct,f:x=>pct(x.pct)},{h:'Market cap',n:1,v:x=>F[x.sym]?.mcap??null,f:x=>rs(F[x.sym]?.mcap)},{h:'P/E',n:1,v:x=>F[x.sym]?.pe??null,f:x=>nx(F[x.sym]?.pe)},{h:'ROE %',n:1,v:x=>F[x.sym]?.roe??null,f:x=>nx(F[x.sym]?.roe)},{h:'Rev growth',n:1,v:x=>F[x.sym]?.revg??null,f:x=>F[x.sym]?.revg==null?'–':pct(F[x.sym].revg)}],l,{click:k=>ctx.go(k+' DES'),key:x=>x.sym})}
+      <p><button class="btn" data-c="BI">All sectors</button></p>`}
+  ctx.body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>ctx.go(b.dataset.c));
+  indiaFoot(ctx)}),'India');
+
+def('SECF','Security finder','Search every security on the site by name, ticker or type.',ctx=>{const id=ctx.p.id;let typ='all';
+  const all=()=>{const l=[];S.data?.stocks?.forEach(s=>l.push({t:'stk_in',c:s.sym,n:s.name,x:'NSE · '+s.sector,p:s.price,pc:s.pct,f:'DES'}));S.data?.indices?.forEach(i=>l.push({t:'idx',c:i.key,n:i.name,x:'India',p:i.price,pc:i.pct,f:'GP'}));
+    (S.world?.quotes||[]).forEach(q=>l.push({t:q.g==='stk'?'stk_w':q.g,c:q.code,n:q.name,x:q.x,p:q.price,pc:q.pct,f:q.g==='stk'?'DES':'GP'}));
+    CRY.forEach(c=>l.push({t:'cr',c,n:CNAME[c],x:'Crypto · live',p:S.cry[c]?.p,pc:S.cry[c]?(S.cry[c].p-S.cry[c].o)/S.cry[c].o*100:null,f:'DES'}));
+    Object.entries(S.world?.macro?.countries||{}).forEach(([k,v])=>l.push({t:'eco',c:k,n:v.name+' economy',x:'Country',f:'ECO'}));return l};
+  const T={all:'All',stk_in:'India stocks',idx:'Indices',stk_w:'World stocks',cmd:'Commodities',rate:'Rates',cr:'Crypto',eco:'Countries'};
+  ctx.body.innerHTML=`<div class="row"><label>Search<input class="f" id="sf_q${id}" placeholder="name or ticker" value="${esc(ctx.arg||'')}"></label></div><div class="seg" id="sf_t${id}">${Object.entries(T).map(([k,v])=>`<button data-t="${k}" class="${k==='all'?'on':''}">${v}</button>`).join('')}</div><div id="sf_o${id}"></div>`;
+  const draw=()=>{const s=$('#sf_q'+id).value.trim().toUpperCase(),l=all().filter(x=>(typ==='all'||x.t===typ)&&(!s||x.c.includes(s)||x.n.toUpperCase().includes(s)));
+    $('#sf_o'+id).innerHTML=`<p class="mu">${l.length} found</p>`+table([{h:'Ticker',v:x=>x.c,f:x=>`<b class="y">${esc(x.c)}</b>`},{h:'Name',v:x=>x.n},{h:'Type',v:x=>T[x.t]||x.t},{h:'Market',v:x=>x.x||''},{h:'Last',n:1,v:x=>x.p??null,f:x=>fmt(x.p)},{h:'Chg %',n:1,v:x=>x.pc??null,f:x=>x.pc==null?'':pct(x.pc)}],l.slice(0,300),{click:k=>ctx.go(k),key:x=>x.f==='ECO'?'ECO '+x.c:x.c+' '+x.f})};
+  $('#sf_q'+id).oninput=draw;$('#sf_t'+id).querySelectorAll('button').forEach(b=>b.onclick=()=>{typ=b.dataset.t;$('#sf_t'+id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));draw()});
+  draw();ctx.on('data',draw);ctx.on('world',draw);srcLine(ctx,'Click a row to open it')},'Tools');
+
+def('LVI','Largest volume','NIFTY 50 stocks with the most shares traded today, and their share of total turnover.',ctx=>need(ctx,'data',()=>{const st=S.data.stocks,tv=st.reduce((t,x)=>t+(x.value||0),0)||1;
+  ctx.body.innerHTML=table([{h:'Symbol',v:r=>r.sym,f:r=>`<b class="y">${esc(r.sym)}</b>`},{h:'Name',v:r=>r.name},{h:'Shares traded',n:1,v:r=>r.volume,f:r=>big(r.volume)},{h:'Value ₹',n:1,v:r=>r.value,f:r=>rs(r.value)},{h:'Share of turnover',n:1,v:r=>(r.value||0)/tv*100,f:r=>fmt((r.value||0)/tv*100,1)+'%'},{h:'Last ₹',n:1,v:r=>r.price,f:r=>fmt(r.price)},{h:'Chg %',n:1,v:r=>r.pct,f:r=>pct(r.pct)}],[...st].sort((a,b)=>(b.volume||0)-(a.volume||0)),{click:k=>ctx.go(k+' DES'),key:r=>r.sym});indiaFoot(ctx)}),'India');
+
+def('NSE','News search','Search all headlines by word, section and source. Example: NSE RBI',ctx=>need(ctx,'world',()=>{const id=ctx.p.id,N=S.world.news||[],srcs=[...new Set(N.map(n=>n.src))].sort();
+  ctx.body.innerHTML=`<div class="row"><label>Words<input class="f" id="ns_q${id}" value="${esc(ctx.arg||'')}" placeholder="e.g. RBI, oil, Infosys"></label><label>Section<select class="f" id="ns_c${id}"><option value="">All</option><option value="india">India</option><option value="world">World</option><option value="economy">Economy</option><option value="crypto">Crypto</option></select></label><label>Source<select class="f" id="ns_s${id}"><option value="">All sources</option>${srcs.map(s=>`<option>${esc(s)}</option>`).join('')}</select></label></div><div id="ns_o${id}"></div>`;
+  const draw=()=>{const w=$('#ns_q'+id).value.trim().toLowerCase().split(/\s+/).filter(Boolean),c=$('#ns_c'+id).value,s=$('#ns_s'+id).value;
+    const l=N.filter(n=>(!c||n.cat===c)&&(!s||n.src===s)&&w.every(x=>n.t.toLowerCase().includes(x)));$('#ns_o'+id).innerHTML=`<p class="mu">${l.length} of ${N.length} headlines</p>`+newsList(l.slice(0,150))};
+  ctx.body.querySelectorAll('input,select').forEach(e=>e.oninput=draw);draw();srcLine(ctx,'Public RSS feeds · refreshed '+esc(S.world.updated?.slice(11,16)||'')+' IST')},WMSG),'News');
+
+const FCI=[['fgrowth','Real GDP growth %'],['finfl','Inflation %'],['funemp','Unemployment %'],['fdebt','Government debt, % of GDP'],['fca','Current account, % of GDP']];
+def('ECFC','Economic forecasts','IMF forecasts for growth, inflation, jobs, debt and the current account, five years ahead.',ctx=>need(ctx,'world',()=>{const m=S.world.macro;if(!m){ctx.body.innerHTML='<p class="empty">'+WMSG+'</p>';return}
+  const id=ctx.p.id,y=m.year,ys=[0,1,2,3,4].map(i=>y+i);let k=LS.get('ecfc','fgrowth');
+  const draw=()=>{const l=Object.entries(m.countries).map(([c,v])=>({c,...v})),has=l.some(c=>c[k+(y+2)]!=null);
+    ctx.body.innerHTML=`<div class="seg" id="ef_s${id}">${FCI.map(([a,b])=>`<button data-k="${a}" class="${a===k?'on':''}">${b}</button>`).join('')}</div>
+      ${has||k==='fgrowth'||k==='finfl'||k==='fdebt'?`<div class="scroll">${table([{h:'Country',v:c=>c.name},...ys.map(yy=>({h:String(yy),n:1,v:c=>c[k+yy]??null,f:c=>c[k+yy]==null?'–':(k==='fdebt'?fmt(c[k+yy],0):k==='fgrowth'||k==='fca'?pct(c[k+yy]):fmt(c[k+yy],1))}))],l.sort((a,b)=>(b[k+y]??-99)-(a[k+y]??-99)),{click:c=>ctx.go('ECO '+c),key:c=>c.c})}</div>`:'<p class="empty">The longer forecasts appear after the next run of the world updater.</p>'}
+      <p class="mu">Forecasts from the IMF World Economic Outlook. They are revised in April and October each year, and they are estimates, not facts.</p>`;
+    $('#ef_s'+id).querySelectorAll('button').forEach(b=>b.onclick=()=>{k=b.dataset.k;LS.set('ecfc',k);draw()})};
+  draw();srcLine(ctx,'IMF DataMapper via CYRNN world updater')},WMSG),'Economy');
+
+def('ECTR','Trade flows','Exports, imports and trade balance of 36 economies, with the biggest traders charted.',ctx=>need(ctx,'world',()=>{const m=S.world.macro;if(!m){ctx.body.innerHTML='<p class="empty">'+WMSG+'</p>';return}
+  const l=Object.entries(m.countries).map(([c,v])=>({c,...v})),id=ctx.p.id;
+  if(!l.some(c=>c.exp)){ctx.body.innerHTML='<p class="empty">Export and import figures appear after the next run of the world updater. Trade as a share of GDP: </p>'+table([{h:'Country',v:c=>c.name},{h:'Trade, % of GDP',n:1,v:c=>c.trade??null,f:c=>nx(c.trade)}],l.sort((a,b)=>(b.trade||0)-(a.trade||0)));return}
+  const top=[...l].sort((a,b)=>(b.exp||0)-(a.exp||0)).slice(0,12);
+  ctx.body.innerHTML=`<h3>Biggest exporters (goods and services, US$)</h3><div id="et_c${id}"></div>`+table([{h:'Country',v:c=>c.name},{h:'Exports $',n:1,v:c=>c.exp??null,f:c=>big(c.exp)},{h:'Imports $',n:1,v:c=>c.imp??null,f:c=>big(c.imp)},{h:'Balance $',n:1,v:c=>c.exp!=null&&c.imp!=null?c.exp-c.imp:null,f:c=>c.exp!=null&&c.imp!=null?`<span class="${c.exp>=c.imp?'up':'dn'}">${big(c.exp-c.imp)}</span>`:'–'},{h:'Trade, % of GDP',n:1,v:c=>c.trade??null,f:c=>nx(c.trade)},{h:'Current account, % of GDP',n:1,v:c=>c.ca??null,f:c=>c.ca==null?'–':pct(c.ca)},{h:'Year',v:c=>c.exp_y||''}],l.sort((a,b)=>(b.exp||0)-(a.exp||0)),{click:c=>ctx.go('ECO '+c),key:c=>c.c})+
+    '<p class="mu">Country totals from the World Bank, latest year reported. Partner-by-partner flows need the UN Comtrade service, which requires a key, so they are not shown.</p>';
+  barsChart($('#et_c'+id),top.map(c=>c.c),[{n:'Exports',v:top.map(c=>c.exp),c:'#19e28c'},{n:'Imports',v:top.map(c=>c.imp),c:'#4da3ff'}],{fv:v=>'$'+big(v)});
+  srcLine(ctx,'World Bank via CYRNN world updater')},WMSG),'Economy');
+
+def('BRIEF','Market brief','A short written summary of today’s markets, built from the live data on this site.',ctx=>{const id=ctx.p.id;
+  const draw=()=>{const d=S.data,w=S.world,P=[];if(!d){ctx.body.innerHTML='<p class="empty">Loading…</p>';return}
+    const ix=k=>d.indices.find(i=>i.key===k),n=ix('NIFTY50'),sx=ix('SENSEX'),bk=ix('BANKNIFTY'),st=[...d.stocks].sort((a,b)=>b.pct-a.pct),sc=[...d.sectors].sort((a,b)=>b.pct-a.pct),b=d.breadth||{};
+    const mv=x=>x>=0?'rose '+fmt(x,2)+'%':'fell '+fmt(-x,2)+'%';
+    if(n)P.push(['India',`NIFTY 50 ${mv(n.pct)} to ${fmt(n.price)}${sx?` and SENSEX ${mv(sx.pct)} to ${fmt(sx.price)}`:''}${bk?`; Bank NIFTY ${mv(bk.pct)}`:''}. ${b.adv!=null?`${b.adv} of the 50 stocks rose and ${b.dec} fell.`:''} Best sector: ${esc(sc[0]?.name)} (${pct(sc[0]?.pct)}); weakest: ${esc(sc.at(-1)?.name)} (${pct(sc.at(-1)?.pct)}).`]);
+    P.push(['Top movers',`Gainers: ${st.slice(0,3).map(s=>`<a data-c="${s.sym} DES">${esc(s.sym)}</a> ${pct(s.pct)}`).join(', ')}. Losers: ${st.slice(-3).reverse().map(s=>`<a data-c="${s.sym} DES">${esc(s.sym)}</a> ${pct(s.pct)}`).join(', ')}.`]);
+    const q=c=>w?.quotes?.find(x=>x.code===c);const wl=['SPX','CCMP','UKX','DAX','NKY','HSI'].map(q).filter(Boolean);
+    if(wl.length)P.push(['World',wl.map(x=>`${esc(x.name)} ${pct(x.pct)}`).join(', ')+'.']);
+    const cm=(d.commodities||[]);if(cm.length)P.push(['Commodities and rupee',cm.map(c=>`${esc(c.name)} ${fmt(c.price)} ${esc(c.unit)} (${pct(c.pct)})`).join(', ')+'.']);
+    const tn=q('US10Y')||w?.quotes?.find(x=>x.g==='rate'&&/10/.test(x.name));if(tn)P.push(['Bonds',`US 10-year Treasury yield ${fmt(tn.price,2)}%.`]);
+    const bt=S.cry.BTC,et=S.cry.ETH;if(bt)P.push(['Crypto (live)',`Bitcoin $${fmt(bt.p,0)} (${pct((bt.p-bt.o)/bt.o*100)} in 24 h)${et?`, Ether $${fmt(et.p,0)} (${pct((et.p-et.o)/et.o*100)})`:''}.`]);
+    const hl=(w?.news||[]).filter(x=>x.cat==='india'||x.cat==='economy').slice(0,5);
+    ctx.body.innerHTML=`<p class="mu">${new Date().toLocaleString('en-IN',{dateStyle:'full',timeStyle:'short'})}</p>${P.map(([h,t])=>`<h3>${h}</h3><p>${t}</p>`).join('')}${hl.length?'<h3>Headlines</h3>'+newsList(hl):''}<p><button class="btn" id="br_cp${id}">Copy brief as text</button></p><p class="mu">Generated automatically from the prices on this site. Indian and world prices can be up to 15–30 minutes old.</p>`;
+    ctx.body.querySelectorAll('[data-c]').forEach(a=>{a.style.cursor='pointer';a.onclick=()=>ctx.go(a.dataset.c)});
+    $('#br_cp'+id).onclick=()=>{navigator.clipboard?.writeText(P.map(([h,t])=>h+': '+t.replace(/<[^>]+>/g,'')).join('\n')).then(()=>flash(ctx.p,'Copied'),()=>flash(ctx.p,'Copy not allowed here'))};
+    indiaFoot(ctx)};
+  draw();ctx.on('data',draw);ctx.on('world',draw)},'News');
+
+/* central bank meeting calendar: dates from federalreserve.gov (revised 12 Nov 2026) and rbi.org.in (23 Mar 2026). Decision on the last day. */
+const CBM=[['Fed','US Federal Reserve (FOMC)','2026-12-08','2026-12-09'],['Fed','US Federal Reserve (FOMC)','2027-01-26','2027-01-27'],['Fed','US Federal Reserve (FOMC)','2027-03-16','2027-03-17'],['Fed','US Federal Reserve (FOMC)','2027-04-27','2027-04-28'],['Fed','US Federal Reserve (FOMC)','2027-06-08','2027-06-09'],['Fed','US Federal Reserve (FOMC)','2027-07-27','2027-07-28'],['Fed','US Federal Reserve (FOMC)','2027-09-14','2027-09-15'],['Fed','US Federal Reserve (FOMC)','2027-10-26','2027-10-27','Strategy discussion only, no rate decision'],['Fed','US Federal Reserve (FOMC)','2027-11-16','2027-11-17'],['Fed','US Federal Reserve (FOMC)','2028-01-25','2028-01-26'],
+  ['RBI','Reserve Bank of India (MPC)','2026-12-02','2026-12-04'],['RBI','Reserve Bank of India (MPC)','2027-02-03','2027-02-05']];
+def('FOMC','Central bank meetings','Upcoming US Fed and RBI rate meetings, with a countdown to the next decision.',ctx=>{
+  const today=new Date().toISOString().slice(0,10),l=[...CBM].sort((a,b)=>a[3].localeCompare(b[3])),nx2=b=>l.find(x=>x[0]===b&&x[3]>=today&&!x[4]);
+  const days=d=>Math.ceil((new Date(d+'T00:00:00')-new Date(today+'T00:00:00'))/864e5),fd=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+  const rate=c=>S.fund?.cb?.find(x=>x.n===c);
+  ctx.body.innerHTML=`<div class="kv">${['Fed','RBI'].map(b=>{const m=nx2(b),r=rate(b==='Fed'?'United States':'India');return `<div><small>Next ${b==='Fed'?'US Fed':'RBI'} decision</small><b>${m?fd(m[3]):'Not yet announced'}</b><br><span class="mu">${m?'in '+days(m[3])+' days':''}${r?' · current rate '+nx(r.r)+'%':''}</span></div>`}).join('')}</div>
+    ${table([{h:'Bank',v:x=>x[1]},{h:'Meeting',v:x=>x[2],f:x=>fd(x[2])+' – '+fd(x[3])},{h:'Decision day',v:x=>x[3],f:x=>x[4]?'<span class="mu">'+esc(x[4])+'</span>':(x[3]<today?'<span class="mu">'+fd(x[3])+' (held)</span>':'<b>'+fd(x[3])+'</b>')},{h:'Days away',n:1,v:x=>days(x[3]),f:x=>x[3]<today?'–':days(x[3])}],l)}
+    <p class="mu">The RBI announces its decision on the last day of the meeting at about 10 am IST; the Fed at 2 pm US Eastern time (about 12:30 am IST the next day). RBI dates for April 2027 onwards are published each March. Check <a href="https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" target="_blank" rel="noopener">federalreserve.gov</a> and <a href="https://www.rbi.org.in/Scripts/Annualpolicy.aspx" target="_blank" rel="noopener">rbi.org.in</a> for changes.</p><p><button class="btn" data-c="CBR">All central bank rates (CBR)</button></p>`;
+  ctx.body.querySelector('[data-c]').onclick=()=>ctx.go('CBR');srcLine(ctx,'Official calendars, checked 17 Dec 2026')},'Economy');
+FN.MPC={...FN.FOMC,cat:null};
+
+def('API','Data feeds and Excel','Use this site’s data in Excel, Google Sheets or Python: the file links and what they hold.',ctx=>{
+  const u=f=>new URL(f,location.href).href.replace(/[?#].*$/,''),F=[['data.json','India: indices, sectors, all NIFTY 50 stocks, breadth, gold, silver, crude, USD/INR','Every 15 min in market hours'],['world.json','World indices, currencies, commodities, US yields, world stocks, headlines, World Bank and IMF figures','Every 30 min'],['hist.json','One year of daily closes for every asset','Every 30 min'],['fund.json','NIFTY 50 ratios, results, dividends, analyst views, earnings history, central bank rates','Daily, 5:17 pm IST']];
+  ctx.body.innerHTML=table([{h:'File',v:x=>x[0],f:x=>`<a href="${esc(u(x[0]))}" target="_blank" rel="noopener"><b class="y">${x[0]}</b></a>`},{h:'What it holds',v:x=>x[1]},{h:'Updated',v:x=>x[2]}],F)+
+    `<h3>Excel</h3><p>Data → Get Data → From Web, paste the link to a file, then choose the list you want (for example <b>stocks</b>). Click Refresh All to update.</p>
+    <h3>Google Sheets</h3><p>Use an Apps Script <code>UrlFetchApp.fetch</code> on the file link, or import the CSV you copy from any panel with the ⧉ button.</p>
+    <h3>Python</h3><pre style="white-space:pre-wrap">import requests, pandas as pd
+d = requests.get("${esc(u('data.json'))}").json()
+print(pd.DataFrame(d["stocks"])[["sym", "price", "pct"]])</pre>
+    <h3>Live sources used directly by this page</h3><p>Crypto: Binance public market data. Currency rates: ExchangeRate-API. Earthquakes: USGS. Weather: Open-Meteo.</p><p class="mu">The files are public and free to read. Prices come from Yahoo Finance and other public sources and may be delayed; they are not licensed for resale.</p>`;
+  srcLine(ctx,'Public JSON files on this site')},'Tools');
+
+const LESSONS=[['Getting around','Type a ticker and a function in the yellow bar, for example RELIANCE DES. A function on its own also works. Each command opens in the highlighted panel; click any row to drill in.',['HELP','SECF','LAST','FAVE','LAYOUT']],
+  ['Stocks','Start with the description, then the chart, the financials and how the company compares with peers. Analysts, dividends, owners and earnings complete the picture.',['TCS DES','TCS GP','TCS GF','TCS FA','TCS RV','TCS CAST','TCS ERN','TCS ANR','TCS DVD','TCS OWN','TCS RELS']],
+  ['Market monitors','See where money is moving: world indices, India at a glance, the most traded and biggest movers, and sectors.',['WEI','IND','MOST','MOV','LVI','BI','HMAP','MAP']],
+  ['Currencies, commodities and crypto','Cross rates, a converter, the commodity board and live coins.',['FXC','FXCA','FXIP','GLCO','CRYPTO','BTC GIP']],
+  ['Rates and central banks','Bond yields set the price of money. Watch the curve, the policy rates and the next decision dates.',['WB','BTMM','CBR','FOMC']],
+  ['Economy','Compare countries today and in the IMF’s forecasts, see who exports what, and check the release calendar.',['ECMX','ECO IN','ECFC','ECTR','WECO']],
+  ['News','Top stories, company news, full search and a written brief of the day.',['TOP','CN INFY','NSE RBI','BRIEF','TV']],
+  ['Analysis and tools','History, comparisons, technicals and a paper back-test. Track a paper portfolio and set alerts. Pull the data into Excel.',['HP NIFTY','COMP TCS INFY WIPRO','CORR','RELIANCE TECH','EQBT','PORT','ALRT','API']]];
+def('LEARN','Learn the terminal','A guided course through every area, like the training in the Bloomberg guides. Ticks off what you open.',ctx=>{
+  const done=new Set(LS.get('learned',[]));
+  ctx.body.innerHTML=`<p>Work through each area in order. Click a command to open it; it gets a tick here. Everything is information only: no orders are ever placed.</p><p class="mu">${done.size} commands tried</p>`+
+    LESSONS.map(([h,t,c],i)=>`<h3>${i+1}. ${esc(h)}</h3><p>${esc(t)}</p><p>${c.map(x=>`<button class="btn" data-c="${x}">${done.has(x)?'✓ ':''}${x}</button>`).join(' ')}</p>`).join('')+
+    `<h3>Practice questions</h3><ol><li>Which NIFTY 50 sector is up the most today? <span class="mu">(BI)</span></li><li>Is Infosys cheaper or dearer than its IT peers on P/E? <span class="mu">(INFY RV)</span></li><li>How many of TCS’s last results beat estimates? <span class="mu">(TCS ERN)</span></li><li>When is the next RBI decision, and what is the repo rate? <span class="mu">(FOMC)</span></li><li>Which of the 36 economies has the largest trade surplus? <span class="mu">(ECTR, sort Balance)</span></li><li>Convert ₹50,000 to dirhams. <span class="mu">(FXCA 50000 INR AED)</span></li></ol>
+    <p><button class="btn" id="ln_r${ctx.p.id}">Reset ticks</button></p>`;
+  ctx.body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{done.add(b.dataset.c);LS.set('learned',[...done]);ctx.go(b.dataset.c)});
+  $('#ln_r'+ctx.p.id).onclick=()=>{LS.set('learned',[]);run(ctx.p,'LEARN')};srcLine(ctx,'Progress is kept in this browser')},'Help');
+FN.BESS={...FN.LEARN,cat:null};FN.EASY={...FN.LEARN,cat:null};
+
 /* ---------- command bar + suggestions ---------- */
 function allSug(){const l=Object.entries(FN).filter(([k,v])=>v.cat||k==='N').map(([k,v])=>({k,c:k,d:v.t}));
   S.data?.stocks?.forEach(s=>l.push({k:s.sym,c:s.sym+' DES',d:s.name+' · NSE'}));S.data?.indices?.forEach(i=>l.push({k:i.key,c:i.key+' GP',d:i.name}));

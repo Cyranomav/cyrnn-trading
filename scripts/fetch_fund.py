@@ -114,6 +114,26 @@ def company(sym):
     except Exception as e:  # noqa: BLE001
         log(sym, "annual failed:", e)
     try:
+        # Earnings surprises: analysts' EPS estimate vs reported EPS, last 8 results
+        ed = t.get_earnings_dates(limit=12)
+        if ed is not None and len(ed):
+            rows = []
+            for i, r in ed.iterrows():
+                rep = r.get("Reported EPS")
+                if rep is None or rep != rep:  # skip future dates (NaN)
+                    continue
+                rows.append([i.strftime("%Y-%m-%d"), num(r.get("EPS Estimate"), 2), num(rep, 2),
+                             num(r.get("Surprise(%)"), 2)])
+            rec["ern"] = rows[:8]
+    except Exception as e:  # noqa: BLE001
+        log(sym, "earnings dates failed:", e)
+    try:
+        bs = t.balance_sheet
+        if bs is not None and not bs.empty and "Stockholders Equity" in bs.index:
+            rec["eq"] = num(bs.loc["Stockholders Equity"].iloc[0], 0)
+    except Exception as e:  # noqa: BLE001
+        log(sym, "balance sheet failed:", e)
+    try:
         dv = t.dividends
         if dv is not None and len(dv):
             rec["div"] = [[i.strftime("%Y-%m-%d"), num(v, 2)] for i, v in dv.iloc[-16:].items()]
