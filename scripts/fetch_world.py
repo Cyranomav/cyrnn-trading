@@ -252,16 +252,24 @@ def macro():
     out = {c: {"name": n, "iso3": i3} for c, (i3, n) in COUNTRIES.items()}
     codes = ";".join(COUNTRIES)
     for key, ind in WB_INDICATORS.items():
-        r = get(f"https://api.worldbank.org/v2/country/{codes}/indicator/{ind}",
-                params={"format": "json", "mrnev": 1, "per_page": 400})
-        try:
-            for row in r.json()[1] or []:
-                c = row["country"]["id"]
-                if c in out and row.get("value") is not None:
-                    out[c][key] = num(row["value"], 2)
-                    out[c][key + "_y"] = int(row["date"])
-        except Exception as e:  # noqa: BLE001
-            log("world bank failed", key, e)
+        # The World Bank API sometimes answers with an error body, so try again
+        # until at least one country comes back.
+        for attempt in range(3):
+            got = 0
+            r = get(f"https://api.worldbank.org/v2/country/{codes}/indicator/{ind}",
+                    params={"format": "json", "mrnev": 1, "per_page": 400})
+            try:
+                for row in r.json()[1] or []:
+                    c = row["country"]["id"]
+                    if c in out and row.get("value") is not None:
+                        out[c][key] = num(row["value"], 2)
+                        out[c][key + "_y"] = int(row["date"])
+                        got += 1
+            except Exception as e:  # noqa: BLE001
+                log("world bank failed", key, e)
+            if got:
+                break
+            time.sleep(5)
     year = datetime.now(IST).year
     for key, ind in IMF_INDICATORS.items():
         r = get(f"https://www.imf.org/external/datamapper/api/v1/{ind}")
@@ -287,7 +295,10 @@ def main():
     feed = news()
     # Economy data changes a few times a year: refresh it once a day.
     eco = old.get("macro")
-    if not eco or old.get("macro_day") != datetime.now(IST).strftime("%Y-%m-%d"):
+    # Refetch once a day, or sooner if any indicator came back empty last time
+    gaps = bool(eco) and any(not any(v.get(k) is not None for v in eco["countries"].values())
+                             for k in list(WB_INDICATORS) + [f"fgrowth{eco['year'] + 4}"])
+    if not eco or gaps or old.get("macro_day") != datetime.now(IST).strftime("%Y-%m-%d"):
         eco = macro() or eco
     world = {
         "updated": datetime.now(IST).strftime("%Y-%m-%dT%H:%M+05:30"),
