@@ -1,0 +1,44 @@
+name: Update fundamentals
+
+# Refreshes fund.json (NIFTY 50 ratios, results, dividends, analysts, earnings
+# dates, officers, and central bank policy rates) for terminal.html.
+# This data changes slowly, so one run a day after the Indian close is enough.
+
+on:
+  schedule:
+    # 11:47 UTC = 5:17 pm IST, Monday to Friday
+    - cron: "47 11 * * 1-5"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ['scripts/fetch_fund.py', '.github/workflows/update-fund.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fund-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas requests
+      - run: python scripts/fetch_fund.py
+      - name: Save the new data
+        run: |
+          git config user.name "cyrnn-data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add fund.json
+          if git diff --staged --quiet; then exit 0; fi
+          git commit -q -m "Update fundamentals"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q && break
+            sleep 10
+          done
